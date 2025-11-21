@@ -3,6 +3,13 @@ const Order = require("../../models/Order");
 const Cart = require("../../models/Cart");
 const Product = require("../../models/Product");
 
+// Simple INR → USD conversion for sandbox testing
+const INR_TO_USD = 0.012;
+
+const convertToUSD = (amount) => {
+  return (amount * INR_TO_USD).toFixed(2);
+};
+
 const createOrder = async (req, res) => {
   try {
     const {
@@ -20,6 +27,9 @@ const createOrder = async (req, res) => {
       cartId,
     } = req.body;
 
+    // Convert INR total → USD
+    const usdTotal = convertToUSD(totalAmount);
+
     const create_payment_json = {
       intent: "sale",
       payer: {
@@ -35,16 +45,16 @@ const createOrder = async (req, res) => {
             items: cartItems.map((item) => ({
               name: item.title,
               sku: item.productId,
-              price: item.price.toFixed(2),
+              price: convertToUSD(item.price), // convert item INR → USD
               currency: "USD",
               quantity: item.quantity,
             })),
           },
           amount: {
             currency: "USD",
-            total: totalAmount.toFixed(2),
+            total: usdTotal, // converted USD total
           },
-          description: "description",
+          description: "Purchase from Ecommerce",
         },
       ],
     };
@@ -55,7 +65,7 @@ const createOrder = async (req, res) => {
 
         return res.status(500).json({
           success: false,
-          message: "Error while creating paypal payment",
+          message: "Error while creating PayPal payment",
         });
       } else {
         const newlyCreatedOrder = new Order({
@@ -66,7 +76,7 @@ const createOrder = async (req, res) => {
           orderStatus,
           paymentMethod,
           paymentStatus,
-          totalAmount,
+          totalAmount, // store INR total (safe)
           orderDate,
           orderUpdateDate,
           paymentId,
@@ -90,7 +100,7 @@ const createOrder = async (req, res) => {
     console.log(e);
     res.status(500).json({
       success: false,
-      message: "Some error occured!",
+      message: "Some error occurred!",
     });
   }
 };
@@ -104,7 +114,7 @@ const capturePayment = async (req, res) => {
     if (!order) {
       return res.status(404).json({
         success: false,
-        message: "Order can not be found",
+        message: "Order cannot be found",
       });
     }
 
@@ -119,18 +129,15 @@ const capturePayment = async (req, res) => {
       if (!product) {
         return res.status(404).json({
           success: false,
-          message: `Not enough stock for this product ${product.title}`,
+          message: `Stock issue for ${item.title}`,
         });
       }
 
       product.totalStock -= item.quantity;
-
       await product.save();
     }
 
-    const getCartId = order.cartId;
-    await Cart.findByIdAndDelete(getCartId);
-
+    await Cart.findByIdAndDelete(order.cartId);
     await order.save();
 
     res.status(200).json({
@@ -142,7 +149,7 @@ const capturePayment = async (req, res) => {
     console.log(e);
     res.status(500).json({
       success: false,
-      message: "Some error occured!",
+      message: "Some error occurred!",
     });
   }
 };
@@ -168,7 +175,7 @@ const getAllOrdersByUser = async (req, res) => {
     console.log(e);
     res.status(500).json({
       success: false,
-      message: "Some error occured!",
+      message: "Some error occurred!",
     });
   }
 };
@@ -194,7 +201,7 @@ const getOrderDetails = async (req, res) => {
     console.log(e);
     res.status(500).json({
       success: false,
-      message: "Some error occured!",
+      message: "Some error occurred!",
     });
   }
 };
